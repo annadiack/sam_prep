@@ -465,9 +465,8 @@ button{ font-family:var(--font-body); cursor:pointer; }
 .ingredient-calories__row span:last-child{ color:var(--gold-bright); font-weight:500; }
 
 /* ---------- LOGIN ---------- */
-/* WICHTIG: .auth-gate{display:flex} wuerde das hidden-Attribut ueberstimmen
-   (Klasse schlaegt [hidden]). Ohne diese Zeile bleibt die Login-Karte
-   auch nach erfolgreicher Anmeldung ueber der App stehen. */
+/* .auth-gate{display:flex} wuerde sonst das hidden-Attribut ueberstimmen
+   (Klasse schlaegt [hidden]) und die Karte bliebe ueber der App stehen. */
 .auth-gate[hidden]{ display:none !important; }
 .auth-wait[hidden], #authForm[hidden]{ display:none !important; }
 
@@ -906,8 +905,8 @@ body.is-locked .scroll-progress{ display:none !important; }
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=2"></script>
-<script src="script.js?v=2"></script>
+<script src="config.js?v=3"></script>
+<script src="script.js?v=3"></script>
 <script src="linkify.js?v=1"></script>
 </body>
 </html>
