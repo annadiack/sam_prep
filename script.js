@@ -415,15 +415,34 @@ async function mutDeleteRecipe(id) {
 /* ==========================================================================
    KI-FUNKTIONEN (via Claude, als Supabase Edge Functions)
    ========================================================================== */
-/* Edge Functions laufen mit verify_jwt: true und brauchen das Token
-   des angemeldeten Kontos. */
+/* Edge Functions laufen mit verify_jwt: true und brauchen ein gueltiges
+   Token des angemeldeten Kontos. Das wird bei JEDEM Aufruf frisch aus der
+   Sitzung geholt - eine einmal gemerkte Kopie laeuft nach einer Stunde ab
+   und fuehrt dann zu "Serverfehler 401". */
 let fnToken = null;
-function fnHeaders() {
+async function fnHeaders() {
+  let token = fnToken;
+  try {
+    const { data } = await sb.auth.getSession();
+    if (data && data.session && data.session.access_token) {
+      token = data.session.access_token;
+      fnToken = token;
+    }
+  } catch (e) { /* dann eben das gemerkte Token */ }
   return {
     "Content-Type": "application/json",
     "apikey": cfg.SUPABASE_ANON_KEY,
-    "Authorization": "Bearer " + (fnToken || cfg.SUPABASE_ANON_KEY)
+    "Authorization": "Bearer " + (token || cfg.SUPABASE_ANON_KEY)
   };
+}
+
+/* Verstaendliche Meldung statt nackter Statuszahl. */
+function fnError(status, detail) {
+  if (status === 401 || status === 403)
+    return "Deine Anmeldung ist abgelaufen. Lade die Seite neu und melde dich nochmal an.";
+  if (status === 404)
+    return "Diese Serverfunktion gibt es im Projekt nicht.";
+  return detail || ("Serverfehler " + status);
 }
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -436,50 +455,50 @@ function fileToBase64(file) {
 async function callEstimateCalories(items) {
   const res = await fetch(`${FUNCTIONS_BASE}/estimate-calories`, {
     method: "POST",
-    headers: fnHeaders(),
+    headers: await fnHeaders(),
     body: JSON.stringify({ items }),
   });
-  if (!res.ok) throw new Error("estimate-calories " + res.status);
+  if (!res.ok) throw new Error(fnError(res.status));
   return res.json();
 }
 async function callExtractIngredients(text, image, mimeType) {
   const res = await fetch(`${FUNCTIONS_BASE}/extract-ingredients`, {
     method: "POST",
-    headers: fnHeaders(),
+    headers: await fnHeaders(),
     body: JSON.stringify(image ? { text, image, mimeType } : { text }),
   });
   if (!res.ok) {
     let detail = "";
     try { const j = await res.json(); detail = j.error || ""; } catch (e) {}
-    throw new Error(detail || ("Serverfehler " + res.status));
+    throw new Error(fnError(res.status, detail));
   }
   return res.json();
 }
 async function callSortItem(text, categories) {
   const res = await fetch(`${FUNCTIONS_BASE}/sort-item`, {
     method: "POST",
-    headers: fnHeaders(),
+    headers: await fnHeaders(),
     body: JSON.stringify({ text, categories }),
   });
-  if (!res.ok) throw new Error("sort-item " + res.status);
+  if (!res.ok) throw new Error(fnError(res.status));
   return res.json();
 }
 async function callSuggestRecipes(ingredients) {
   const res = await fetch(`${FUNCTIONS_BASE}/suggest-recipes`, {
     method: "POST",
-    headers: fnHeaders(),
+    headers: await fnHeaders(),
     body: JSON.stringify({ ingredients }),
   });
-  if (!res.ok) throw new Error("suggest-recipes " + res.status);
+  if (!res.ok) throw new Error(fnError(res.status));
   return res.json();
 }
 async function callSortItems(items, categories) {
   const res = await fetch(`${FUNCTIONS_BASE}/sort-items`, {
     method: "POST",
-    headers: fnHeaders(),
+    headers: await fnHeaders(),
     body: JSON.stringify({ items, categories }),
   });
-  if (!res.ok) throw new Error("sort-items " + res.status);
+  if (!res.ok) throw new Error(fnError(res.status));
   return res.json();
 }
 /* Rezept-Zutaten (sortiert) in eine gewählte Liste übernehmen */
@@ -1163,10 +1182,10 @@ async function fetchLinkMeta(url) {
   if (!FUNCTIONS_BASE) throw new Error("keine Verbindung");
   const res = await fetch(`${FUNCTIONS_BASE}/fetch-link`, {
     method: "POST",
-    headers: fnHeaders(),
+    headers: await fnHeaders(),
     body: JSON.stringify({ url }),
   });
-  if (!res.ok) throw new Error("fetch-link " + res.status);
+  if (!res.ok) throw new Error(fnError(res.status));
   return res.json();
 }
 async function fetchOEmbed(url, platform) {
@@ -1187,7 +1206,7 @@ function resetImportForm() {
   const th = document.getElementById("previewThumb"); if (th) { th.hidden = false; th.src = ""; }
   document.getElementById("platformNote").textContent = "";
   document.getElementById("importPreview").hidden = true;
-  document.getElementById("caloriesNote").textContent = "";
+  document.getElementById("extractNote").textContent = "";
   document.getElementById("ingredientCalories").innerHTML = "";
   document.getElementById("recipeTotalCalories").hidden = true;
 }
@@ -1255,24 +1274,9 @@ let lastEstimatedCalories = null;
 let lastSteps = null;
 let lastStepsSource = null;
 let lastServings = null;
-document.getElementById("estimateCaloriesBtn").addEventListener("click", async () => {
-  const note = document.getElementById("caloriesNote");
-  const lines = document.getElementById("importIngredients").value.split("\n").map(s => s.trim()).filter(Boolean);
-  if (!lines.length) { note.textContent = "Bitte zuerst Zutaten eintragen."; return; }
-  if (!FUNCTIONS_BASE) { note.textContent = "Braucht eine Supabase-Verbindung."; return; }
-  note.textContent = "Schätze Kalorien…";
-  try {
-    const result = await callEstimateCalories(lines);
-    lastEstimatedCalories = result.items || [];
-    document.getElementById("ingredientCalories").innerHTML = lastEstimatedCalories.map(it => `<div class="ingredient-calories__row"><span>${esc(it.text)}</span><span>${it.calories ?? "–"} kcal</span></div>`).join("");
-    const totalEl = document.getElementById("recipeTotalCalories");
-    totalEl.textContent = `Gesamt: ${result.total ?? 0} kcal`; totalEl.hidden = false;
-    note.textContent = "Kalorien geschätzt.";
-  } catch (e) { note.textContent = (e && e.message) ? e.message : "Fehlgeschlagen — bitte nochmal versuchen."; console.warn(e); }
-});
 
 document.getElementById("autoExtractBtn").addEventListener("click", async () => {
-  const note = document.getElementById("caloriesNote");
+  const note = document.getElementById("extractNote");
   const pnote = document.getElementById("platformNote");
   const url = document.getElementById("importUrl").value.trim();
   const capEl = document.getElementById("importCaption");
@@ -1468,10 +1472,10 @@ async function loadKnownPrices(texts) {
 async function callEstimateCosts(texts, store, known) {
   const res = await fetch(`${FUNCTIONS_BASE}/estimate-costs`, {
     method: "POST",
-    headers: fnHeaders(),
+    headers: await fnHeaders(),
     body: JSON.stringify({ items: texts, store, known }),
   });
-  if (!res.ok) throw new Error("estimate-costs " + res.status);
+  if (!res.ok) throw new Error(fnError(res.status));
   return res.json();
 }
 
@@ -1580,10 +1584,10 @@ async function callAnalyzeFood(payload) {
   if (!payload.mode && !payload.myFoods) payload = { ...payload, myFoods: myFoodsPayload() };
   const res = await fetch(`${FUNCTIONS_BASE}/analyze-food`, {
     method: "POST",
-    headers: fnHeaders(),
+    headers: await fnHeaders(),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error("analyze-food " + res.status);
+  if (!res.ok) throw new Error(fnError(res.status));
   return res.json();
 }
 
@@ -1817,7 +1821,7 @@ async function chatSend(text) {
   try {
     const res = await fetch(`${FUNCTIONS_BASE}/nutrition-chat`, {
       method: "POST",
-      headers: fnHeaders(),
+      headers: await fnHeaders(),
       body: JSON.stringify({
         messages: chatMsgs, myFoods: myFoodsPayload(),
         goals: goalValues(), totals: foodTotals(trackerISO()),
@@ -1827,7 +1831,7 @@ async function chatSend(text) {
         }))
       }),
     });
-    if (!res.ok) throw new Error("nutrition-chat " + res.status);
+    if (!res.ok) throw new Error(fnError(res.status));
     const r = await res.json();
     chatMsgs.push({ role: "assistant", content: r.reply || "…" });
     chatSave(); renderChat(false);
@@ -1949,7 +1953,7 @@ async function chatSend(text) {
   const shot = document.getElementById("importShot");
   if (shot) shot.addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
-    const n = document.getElementById("caloriesNote");
+    const n = document.getElementById("extractNote");
     if (!FUNCTIONS_BASE) { n.textContent = "Braucht eine Supabase-Verbindung."; return; }
     n.textContent = "Lese das Bildschirmfoto…";
     try {
@@ -2075,6 +2079,19 @@ async function runWeekImport() {
     setTimeout(() => closeModal(document.getElementById("weekModal")), 1200);
   } catch (e) { note.textContent = "Übernehmen fehlgeschlagen — bitte nochmal."; console.warn(e); }
 }
+/* Schnellwechsel Kalender <-> Wocheneinkauf */
+(function initQuickSwitch() {
+  const toShop = document.getElementById("toShoppingBtn");
+  if (toShop) toShop.addEventListener("click", () => {
+    const current = activeListId && getList(activeListId);
+    const target = (current && !current.completed_at) ? activeListId : (activeLists()[0] || {}).id;
+    if (target) openList(target);
+    else openView("lists");
+  });
+  const toCal = document.getElementById("toCalendarBtn");
+  if (toCal) toCal.addEventListener("click", () => openView("calendar"));
+})();
+
 (function initWeekImport() {
   const btn = document.getElementById("weekImportBtn");
   if (!btn) return;
