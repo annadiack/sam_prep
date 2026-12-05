@@ -506,6 +506,9 @@ body.is-locked .scroll-progress{ display:none !important; }
   .auth-card{ padding:26px 20px 24px; }
   .auth-card__title{ font-size:25px; }
 }
+
+/* Schnellwechsel-Reihe unter dem Kalender */
+.cal-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
 </style>
 </head>
 <body>
@@ -638,6 +641,7 @@ body.is-locked .scroll-progress{ display:none !important; }
         </div>
         <button class="btn btn--outline btn--small" id="copyFromLast" hidden>Aus letzter &uuml;bernehmen</button>
         <button class="btn btn--outline btn--small" id="toggleHistory" hidden>Historie</button>
+        <button class="btn btn--outline btn--small" id="toCalendarBtn">&rarr; Zum Kalender</button>
         <button class="btn btn--outline btn--small" id="downloadListBtn">&#11015; Liste sichern</button>
         <button class="btn btn--gold btn--small" id="estimateCostBtn">&#128180; Kosten sch&auml;tzen</button>
         <button class="btn btn--outline" id="completeList">Liste abschlie&szlig;en &#10003;</button>
@@ -676,7 +680,10 @@ body.is-locked .scroll-progress{ display:none !important; }
         </div>
       </div>
       <div id="calBody" class="cal-body"></div>
-      <button type="button" class="btn btn--gold btn--small week-import" id="weekImportBtn">&#128722; Rezepte in eine Liste &uuml;bernehmen</button>
+      <div class="cal-actions">
+        <button type="button" class="btn btn--gold btn--small" id="weekImportBtn">&#128722; Rezepte in eine Liste &uuml;bernehmen</button>
+        <button type="button" class="btn btn--outline btn--small" id="toShoppingBtn">&rarr; Zum Wocheneinkauf</button>
+      </div>
     </div>
 
     <div class="widget recipes-widget reveal">
@@ -838,10 +845,7 @@ body.is-locked .scroll-progress{ display:none !important; }
     <label class="field-label" for="importIngredients">Zutaten <span class="field-label__hint">(automatisch erkannt oder eine Zeile pro Zutat)</span></label>
     <textarea id="importIngredients" rows="5" placeholder="1 Zwiebel&#10;400 g H&auml;hnchenbrust&#10;2 EL Sojasauce"></textarea>
 
-    <div class="field-row">
-      <button type="button" id="estimateCaloriesBtn" class="btn btn--outline btn--small">&#128293; Kalorien sch&auml;tzen</button>
-      <span class="modal-note" id="caloriesNote"></span>
-    </div>
+    <p class="modal-note" id="extractNote"></p>
     <div id="ingredientCalories" class="ingredient-calories"></div>
     <p class="recipe-total-calories" id="recipeTotalCalories" hidden></p>
 
@@ -905,8 +909,8 @@ body.is-locked .scroll-progress{ display:none !important; }
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=3"></script>
-<script src="script.js?v=3"></script>
+<script src="config.js?v=5"></script>
+<script src="script.js?v=5"></script>
 <script src="linkify.js?v=1"></script>
 </body>
 </html>
