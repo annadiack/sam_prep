@@ -73,7 +73,7 @@ let calAnchor = todayISO();
 let expandedCal = null;
 
 /* View-Navigation (Eltern für Zurück-Button) */
-const VIEW_PARENT = { lists: "dashboard", listdetail: "lists", calendar: "dashboard", tracker: "dashboard" };
+const VIEW_PARENT = { lists: "dashboard", listdetail: "lists", calendar: "dashboard", tracker: "dashboard", prospekte: "dashboard" };
 let currentView = "dashboard";
 
 /* ---------- Lokal-Modus ---------- */
@@ -1459,6 +1459,120 @@ function renderCook(done) {
 })();
 
 /* ==========================================================================
+   PROSPEKTE (Direkt-Links, DE/CH)
+   ========================================================================== */
+const PROSPEKTE = {
+  de: {
+    maerkte: [
+      { name: "Edeka", url: "https://www.edeka.de/angebote/angebote.jsp" },
+      { name: "Rewe", url: "https://www.rewe.de/angebote/" },
+      { name: "Lidl", url: "https://www.lidl.de/c/online-prospekte/s10007366" },
+      { name: "Aldi Süd", url: "https://www.aldi-sued.de/de/angebote.html" },
+      { name: "Aldi Nord", url: "https://www.aldi-nord.de/angebote.html" },
+      { name: "Penny", url: "https://www.penny.de/angebote" },
+      { name: "Kaufland", url: "https://www.kaufland.de/angebote/aktuelle-woche.html" },
+      { name: "Netto", url: "https://www.netto-online.de/filialangebote" },
+    ],
+    aggregatoren: [
+      { name: "Marktguru — alle Märkte, per PLZ", url: "https://www.marktguru.de/prospekte" },
+      { name: "kaufDA — Prospekte per PLZ", url: "https://www.kaufda.de/" },
+    ],
+  },
+  ch: {
+    maerkte: [
+      { name: "Migros", url: "https://www.migros.ch/de/aktionen" },
+      { name: "Coop", url: "https://www.coop.ch/de/angebote.html" },
+      { name: "Aldi Suisse", url: "https://www.aldi-suisse.ch/de/aktionen.html" },
+      { name: "Lidl Schweiz", url: "https://www.lidl.ch/c/prospekte/s10020843" },
+      { name: "Denner", url: "https://www.denner.ch/de/aktionen/" },
+    ],
+    aggregatoren: [
+      { name: "Marktguru CH — alle Märkte, per PLZ", url: "https://www.marktguru.ch/prospekte" },
+      { name: "Profital — Prospekte per Ort", url: "https://www.profital.ch/de" },
+    ],
+  },
+};
+let prospekteLand = localStorage.getItem("samprep_prospekte_land") || "de";
+function renderProspekte() {
+  const grid = document.getElementById("prospekteGrid");
+  const aggr = document.getElementById("prospekteAggr");
+  if (!grid) return;
+  document.querySelectorAll("[data-land]").forEach(b => b.classList.toggle("is-active", b.dataset.land === prospekteLand));
+  const data = PROSPEKTE[prospekteLand];
+  grid.innerHTML = data.maerkte.map(m => `<a class="prospekt-card" href="${m.url}" target="_blank" rel="noopener"><span class="prospekt-card__name">${esc(m.name)}</span><span class="prospekt-card__go">Prospekt ansehen ↗</span></a>`).join("");
+  if (aggr) aggr.innerHTML = data.aggregatoren.map(m => `<a class="prospekt-link" href="${m.url}" target="_blank" rel="noopener">${esc(m.name)} ↗</a>`).join("");
+}
+document.querySelectorAll("[data-land]").forEach(b => b.addEventListener("click", () => {
+  prospekteLand = b.dataset.land; localStorage.setItem("samprep_prospekte_land", prospekteLand); renderProspekte();
+  const input = document.getElementById("angebotInput");
+  if (input && input.value.trim()) renderOfferResults(input.value);
+}));
+
+/* ---- Angebotssuche pro Anbieter + Merkliste (gerätelokal) ---- */
+const OFFER_WATCH_KEY = "samprep_watch_offers";
+function getWatch() { try { return JSON.parse(localStorage.getItem(OFFER_WATCH_KEY) || "[]"); } catch (e) { return []; } }
+function saveWatch(arr) { localStorage.setItem(OFFER_WATCH_KEY, JSON.stringify(arr)); }
+function offerProviders(q) {
+  const g = prospekteLand === "ch" ? "https://www.google.ch/search?q=" : "https://www.google.de/search?q=";
+  const e = s => encodeURIComponent(s);
+  if (prospekteLand === "ch") {
+    return [
+      { label: "Marktguru", url: g + e("site:marktguru.ch " + q + " angebot") },
+      { label: "Profital", url: g + e("site:profital.ch " + q) },
+      { label: "Google Angebote", url: g + e(q + " angebot prospekt schweiz") },
+    ];
+  }
+  return [
+    { label: "Marktguru", url: g + e("site:marktguru.de " + q + " angebot") },
+    { label: "kaufDA", url: g + e("site:kaufda.de " + q + " angebot") },
+    { label: "Google Angebote", url: g + e(q + " angebot prospekt supermarkt") },
+  ];
+}
+function renderOfferResults(q) {
+  const box = document.getElementById("angebotResults");
+  if (!box) return;
+  q = (q || "").trim();
+  if (!q) { box.hidden = true; box.innerHTML = ""; return; }
+  const links = offerProviders(q).map(p => `<a href="${p.url}" target="_blank" rel="noopener noreferrer">${esc(p.label)} ↗</a>`).join("");
+  box.hidden = false;
+  box.innerHTML = `<span class="ar-label">Angebote für „${esc(q)}" öffnen:</span>` + links;
+}
+function renderOfferWatch() {
+  const box = document.getElementById("angebotWatch");
+  if (!box) return;
+  const arr = getWatch();
+  if (!arr.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `<span class="ar-label">Beobachtete Zutaten (auf diesem Gerät):</span>` + arr.map((q, i) =>
+    `<span class="watch-chip"><span class="wc-name" data-watch-idx="${i}">${esc(q)}</span><button type="button" data-watch-del="${i}" aria-label="Entfernen">×</button></span>`
+  ).join("");
+  box.querySelectorAll("[data-watch-idx]").forEach(el => el.addEventListener("click", () => {
+    const q = getWatch()[+el.dataset.watchIdx]; if (q == null) return;
+    const input = document.getElementById("angebotInput"); if (input) input.value = q;
+    renderOfferResults(q);
+  }));
+  box.querySelectorAll("[data-watch-del]").forEach(el => el.addEventListener("click", () => {
+    const arr2 = getWatch(); arr2.splice(+el.dataset.watchDel, 1); saveWatch(arr2); renderOfferWatch();
+  }));
+}
+(function initAngebotSearch() {
+  const input = document.getElementById("angebotInput");
+  const btn = document.getElementById("angebotBtn");
+  const watchBtn = document.getElementById("angebotWatchBtn");
+  if (!input || !btn) return;
+  const search = () => { const q = input.value.trim(); if (!q) return; renderOfferResults(q); };
+  const remember = () => {
+    const q = input.value.trim(); if (!q) return;
+    const arr = getWatch();
+    if (!arr.some(x => x.toLowerCase() === q.toLowerCase())) { arr.push(q); saveWatch(arr); }
+    renderOfferWatch(); renderOfferResults(q);
+  };
+  btn.addEventListener("click", search);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") search(); });
+  if (watchBtn) watchBtn.addEventListener("click", remember);
+  renderOfferWatch();
+})();
+
+/* ==========================================================================
    PREIS-DATENBANK + KOSTENSCHÄTZUNG
    ========================================================================== */
 let currentReceiptStore = "Edeka";
@@ -2214,6 +2328,7 @@ async function init() {
   try {
     ensureActiveList();
     renderAll();
+    renderProspekte();
     openView("dashboard");
     initScrollFX();
     initHomeHead();
