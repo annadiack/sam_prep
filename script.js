@@ -2200,6 +2200,7 @@ async function init() {
     openView("dashboard");
     initScrollFX();
     initHomeHead();
+    handleSharedLink();
   } catch (e) {
     console.warn("Render-Fehler:", e);
     const b = document.getElementById("syncBadge");
@@ -2215,8 +2216,38 @@ async function init() {
 }
 
 /* ==========================================================================
+   GETEILTER LINK  (?import=...)
+   Ein iPhone-Kurzbefehl kann aus dem Teilen-Menue heraus direkt einen
+   Rezept-Link uebergeben, statt Kopieren und Einfuegen.
+   Der Link wird gemerkt, bis die Anmeldung steht.
+   ========================================================================== */
+let pendingShare = "";
+
+function grabSharedLink() {
+  try {
+    const p = new URLSearchParams(location.search);
+    const v = (p.get("import") || p.get("url") || "").trim();
+    if (v && /^https?:\/\//i.test(v)) pendingShare = v;
+  } catch (e) {}
+}
+
+function handleSharedLink() {
+  if (!pendingShare) return;
+  const shared = pendingShare;
+  pendingShare = "";
+  openView("calendar");
+  const open = document.getElementById("openImportModal");
+  if (open) open.click();
+  const field = document.getElementById("importUrl");
+  if (field) field.value = shared;
+  const note = document.getElementById("platformNote");
+  if (note) note.textContent = "Link aus dem Teilen-Menü übernommen — lade die Vorschau…";
+  const load = document.getElementById("loadPreview");
+  if (load) setTimeout(() => load.click(), 150);
+}
+
+/* ==========================================================================
    LOGIN (Magic Link)
-   Die App startet erst, wenn eine Sitzung existiert.
    ========================================================================== */
 let appStarted = false;
 let currentUser = null;
@@ -2228,24 +2259,20 @@ function showGate(show) {
   if (gate) gate.hidden = !show;
   document.body.classList.toggle("is-locked", show);
 }
-
-/* Formular oder Wartehinweis */
 function authBusy(busy, text) {
   const form = authEl("authForm");
   const wait = authEl("authWait");
   if (form) form.hidden = busy;
   if (wait) { wait.hidden = !busy; if (text) wait.textContent = text; }
 }
-
 function authNote(text, isError) {
   const n = authEl("authNote");
   if (!n) return;
   n.textContent = text || "";
   n.style.color = isError ? "#FFB4A2" : "";
 }
-
-/* Token-Reste aus der Adresszeile raeumen, damit ein Reload
-   nicht auf einem verbrauchten Link haengen bleibt. */
+/* Token-Reste aus der Adresszeile raeumen. Der geteilte Link ist da
+   schon gesichert, deshalb darf die ganze Suchzeile weg. */
 function cleanUrl() {
   try { history.replaceState(null, "", location.origin + location.pathname); } catch (e) {}
 }
@@ -2290,12 +2317,11 @@ async function startApp(session) {
   if (who) who.textContent = currentUser.email || "angemeldet";
   cleanUrl();
   showGate(false);
-  if (appStarted) return;
+  if (appStarted) { handleSharedLink(); return; }
   appStarted = true;
   await init();
 }
 
-/* Fehler, die Supabase im Hash zurueckgibt (abgelaufener Link usw.) */
 function errorFromUrl() {
   const h = new URLSearchParams((location.hash || "").replace(/^#/, ""));
   const q = new URLSearchParams(location.search || "");
@@ -2306,7 +2332,8 @@ function errorFromUrl() {
 }
 
 async function bootstrap() {
-  // Ohne Supabase: Lokal-Modus ohne Login, nur auf diesem Geraet.
+  grabSharedLink();   // vor jedem Aufraeumen der Adresszeile
+
   if (!REMOTE) { showGate(false); await init(); return; }
 
   const sendBtn = authEl("authSend");
@@ -2318,8 +2345,6 @@ async function bootstrap() {
 
   const urlErr = errorFromUrl();
   const hasToken = /access_token=|[?&]code=/.test(location.hash + location.search);
-
-  // Waehrend der Link ausgewertet wird, kein Mailfeld zeigen.
   if (hasToken && !urlErr) { showGate(true); authBusy(true, "Einen Moment, du wirst angemeldet…"); }
 
   let session = null;
@@ -2328,21 +2353,19 @@ async function bootstrap() {
     session = data && data.session;
   } catch (e) { console.warn(e); }
 
-  // PKCE-Links kommen als ?code= zurueck und muessen getauscht werden.
   if (!session && /[?&]code=/.test(location.search)) {
     try {
       const { data, error } = await sb.auth.exchangeCodeForSession(location.search);
       if (error) throw error;
       session = data && data.session;
-    } catch (e) {
-      console.warn("Code-Tausch:", e);
-    }
+    } catch (e) { console.warn("Code-Tausch:", e); }
   }
 
   if (session) { await startApp(session); return; }
 
   showGate(true);
   authBusy(false);
+  if (pendingShare) authNote("Melde dich kurz an — das geteilte Rezept wird danach automatisch geladen.");
   if (urlErr) {
     cleanUrl();
     authNote("Der Link hat nicht funktioniert (" + urlErr + "). Fordere unten einen neuen an.", true);
