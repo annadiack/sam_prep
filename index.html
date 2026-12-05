@@ -509,6 +509,23 @@ body.is-locked .scroll-progress{ display:none !important; }
 
 /* Schnellwechsel-Reihe unter dem Kalender */
 .cal-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+
+/* ---------- PROSPEKTE ---------- */
+.prospekt-land{ margin-top:8px; }
+.prospekt-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); gap:14px; margin:20px 0; }
+.prospekt-card{ display:flex; flex-direction:column; gap:8px; background:var(--glass); border:1px solid var(--stroke); border-radius:var(--radius-md); box-shadow:var(--shadow-widget); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); padding:20px 18px; }
+.prospekt-card__name{ font-family:var(--font-display); font-size:19px; color:var(--text); }
+.prospekt-card__go{ font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--gold-bright); }
+.prospekt-links{ display:flex; flex-direction:column; gap:2px; margin-top:14px; }
+.prospekt-link{ display:inline-block; font-size:14.5px; color:var(--gold-bright); font-weight:500; padding:10px 0; border-bottom:1px solid var(--stroke-2); }
+.prospekt-link:last-child{ border-bottom:none; }
+.angebot-results{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.angebot-results[hidden]{ display:none; }
+.angebot-results a{ display:inline-flex; align-items:center; gap:4px; padding:9px 14px; border-radius:999px; background:var(--glass-soft); border:1px solid var(--stroke); color:var(--text); font-size:13.5px; font-weight:500; text-decoration:none; }
+.angebot-watch{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.watch-chip{ display:inline-flex; align-items:center; gap:4px; padding:5px 5px 5px 13px; border-radius:999px; background:var(--glass-soft); border:1px solid var(--stroke); font-size:13.5px; }
+.watch-chip .wc-name{ cursor:pointer; font-weight:500; color:var(--text); }
+.watch-chip button{ border:none; background:none; color:var(--text-dim); font-size:16px; line-height:1; width:24px; height:24px; border-radius:50%; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -597,6 +614,11 @@ body.is-locked .scroll-progress{ display:none !important; }
           <span class="hero-tile__icon">&#129367;</span>
           <span class="hero-tile__title">Tracker</span>
           <span class="hero-tile__meta" id="tileTrackerMeta">&ndash;</span>
+        </button>
+        <button type="button" class="hero-tile" data-open-view="prospekte">
+          <span class="hero-tile__icon">&#127991;&#65039;</span>
+          <span class="hero-tile__title">Prospekte</span>
+          <span class="hero-tile__meta">Angebote der Woche</span>
         </button>
       </div>
     </div>
@@ -809,6 +831,40 @@ body.is-locked .scroll-progress{ display:none !important; }
   </div>
 </section>
 
+<!-- ================= PROSPEKTE ================= -->
+<section class="panel view" id="view-prospekte">
+  <div class="bg" data-speed="0.14"></div>
+  <div class="veil"></div>
+  <div class="panel__content">
+    <div class="widget widget--head reveal">
+      <p class="eyebrow">Prospekte &amp; Angebote</p>
+      <h2 class="section__title">Aktuelle Prospekte.</h2>
+      <p class="section__desc">Direkt zu den Wochenprospekten. F&uuml;r deinen lokalen Markt und deine PLZ nutze Marktguru/kaufDA weiter unten.</p>
+      <div class="cal-viewswitch prospekt-land">
+        <button type="button" data-land="de" class="is-active">Deutschland</button>
+        <button type="button" data-land="ch">Schweiz</button>
+      </div>
+    </div>
+    <div class="widget reveal">
+      <h3 class="recipes-title">Angebot f&uuml;r eine Zutat finden</h3>
+      <p class="section__desc">Zutat eingeben und &bdquo;Suchen&ldquo; &mdash; du bekommst pro Anbieter (Marktguru, kaufDA, Google) einen Button zu den aktuellen Angeboten. &bdquo;Merken&ldquo; legt die Zutat auf deine Beobachtungsliste (auf diesem Ger&auml;t).</p>
+      <div class="add-category-row">
+        <input type="search" id="angebotInput" placeholder="z.B. Eier, Butter, Kaffee&hellip;" aria-label="Angebot suchen">
+        <button type="button" id="angebotBtn" class="btn btn--gold btn--small">Suchen &#8599;</button>
+        <button type="button" id="angebotWatchBtn" class="btn btn--outline btn--small">+ Merken</button>
+      </div>
+      <div class="angebot-results" id="angebotResults" hidden></div>
+      <div class="angebot-watch" id="angebotWatch"></div>
+    </div>
+    <div class="prospekt-grid" id="prospekteGrid"></div>
+    <div class="widget reveal">
+      <h3 class="recipes-title">Lokaler Markt &amp; PLZ</h3>
+      <p class="section__desc">Hier w&auml;hlst du Markt und Postleitzahl f&uuml;r Angebote im Umkreis:</p>
+      <div class="prospekt-links" id="prospekteAggr"></div>
+    </div>
+  </div>
+</section>
+
 <!-- ================= MODAL: REZEPT IMPORTIEREN ================= -->
 <div class="modal-overlay" id="importModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
@@ -909,8 +965,8 @@ body.is-locked .scroll-progress{ display:none !important; }
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=5"></script>
-<script src="script.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="script.js?v=6"></script>
 <script src="linkify.js?v=1"></script>
 </body>
 </html>
